@@ -108,8 +108,8 @@ impl<B> CachingUpstreamSource<B> {
 impl<B> Body for CachingUpstreamSource<B>
 where
     B: Body,
-    B::Data: Into<Bytes>,
-    B::Error: Into<Box<dyn std::error::Error + Send + Sync>>,
+    B::Data: Into<Bytes> + std::fmt::Debug,
+    B::Error: Into<Box<dyn std::error::Error + Send + Sync>> + std::fmt::Debug,
 {
     type Data = Bytes;
     type Error = Box<dyn std::error::Error + Send + Sync>;
@@ -135,13 +135,21 @@ where
                                 let frame = frame.map_data(Into::into);
                                 match frame.into_data() {
                                     Ok(data) if !data.is_empty() => {
+                                        dbg!("data frame!");
                                         *current = data;
                                     }
-                                    Ok(_) => continue,
-                                    Err(frame) => return Poll::Ready(Some(Ok(frame))),
+                                    Ok(_) => {
+                                        dbg!("EMPTY DATA FRAME!");
+                                        continue;
+                                    }
+                                    Err(frame) => {
+                                        dbg!("trailer frame!");
+                                        return Poll::Ready(Some(Ok(frame)));
+                                    }
                                 }
                             }
                             Some(Err(e)) => {
+                                dbg!(&e);
                                 // Set state to finished and return
                                 self.set(Self {
                                     state: CachingUpstreamSourceState::Completed,
@@ -149,6 +157,7 @@ where
                                 return Poll::Ready(Some(Err(e.into())));
                             }
                             None => {
+                                dbg!("none!");
                                 let writer = writer.take();
                                 let path = path.take();
                                 let callback = callback.take();
@@ -417,8 +426,8 @@ where
 impl<B> Body for CacheBody<B>
 where
     B: Body,
-    B::Data: Into<Bytes>,
-    B::Error: Into<Box<dyn std::error::Error + Send + Sync>>,
+    B::Data: Into<Bytes> + std::fmt::Debug,
+    B::Error: Into<Box<dyn std::error::Error + Send + Sync>> + std::fmt::Debug,
 {
     type Data = Bytes;
     type Error = Box<dyn std::error::Error + Send + Sync>;
